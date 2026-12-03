@@ -51,7 +51,7 @@ export function ServerDropdown({ servers, selected, onSelect }: ServerDropdownPr
             setOpen(true);
           }
         }}
-        className="flex items-center gap-2 px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-sm text-zinc-200 hover:border-zinc-700 transition-colors min-w-[140px]"
+        className="flex min-h-11 items-center gap-2 px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-sm text-zinc-200 transition-colors hover:border-zinc-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70 min-w-[140px]"
         data-cuelume-toggle
       >
         <span className="flex-1 text-left">{current?.name || selected}</span>

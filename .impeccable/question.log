@@ -1,0 +1,5 @@
+QUESTION URL: http://127.0.0.1:55822/
+QUESTION KEY: a4e7c0e1
+Open the URL for the user now: in-app browser when the harness has one, otherwise the system opener (macOS `open`, Linux `xdg-open`), otherwise show the URL.
+NEXT read C:\Users\niteinheaven\Desktop\Data\Code\lumeo-app\lumeo\.agents\skills\impeccable\reference\visualize.md now, before writing any decision comp prompt; it and the MODE RULES block concept-seed printed for this surface govern every card's image. Then generate each declared comp into its slot, lead first, and record the exact prompt in its sidecar, the image's full file name plus .json (a.png gets a.png.json).
+Then collect the answer with: .agents/skills/impeccable/scripts/impeccable serve-question --wait --key a4e7c0e1

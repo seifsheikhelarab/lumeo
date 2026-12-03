@@ -227,6 +227,134 @@ const SERVER_CONFIGS: ServerConfig[] = [
 
 export const STREAMING_SERVERS = SERVER_CONFIGS.map(({ id, name, baseUrl }) => ({ id, name, baseUrl }));
 
+export type PlayerCommand =
+  | { type: "play"; time?: number }
+  | { type: "pause"; time?: number }
+  | { type: "seek"; time: number }
+  | { type: "getStatus" };
+
+export interface PlayerEvent {
+  event: string;
+  currentTime: number;
+}
+
+interface PlayerSyncProtocol {
+  /** Key the player expects on command messages: {command} (VidFast), {action} (MoviesAPI family), {type} (VidBolt). */
+  commandKey?: "command" | "action" | "type";
+  /** Players that publish events but document no way to drive them from the parent page. */
+  readOnly?: boolean;
+  /** Commands that do not fit the generic shape at all. */
+  buildCommand?: (command: PlayerCommand) => Record<string, unknown> | null;
+}
+
+const DEFAULT_SYNC_PROTOCOL: PlayerSyncProtocol = {};
+
+// Only servers whose postMessage API differs from VidFast need an entry here.
+const SERVER_SYNC_PROTOCOLS: Record<string, PlayerSyncProtocol> = {
+  // Documented {action:'play'|'pause'|'seek'|'getStatus'} commands, reply via playerstatus
+  moviesapi: { commandKey: "action" },
+  // Documented {type:'play'|'pause'|'seek', time} commands
+  vidbolt: { commandKey: "type" },
+  // No plain play: resume carries the position, and it doubles as seek
+  vidrift: {
+    commandKey: "type",
+    buildCommand: (command) => {
+      switch (command.type) {
+        case "play":
+        case "seek":
+          if (command.time === undefined) return null;
+          return { type: "vidrift:resume", currentTime: command.time };
+        case "pause":
+          return { type: "vidrift:pause" };
+        default:
+          return null;
+      }
+    },
+  },
+  // Events are documented, commands are not
+  vidking: { readOnly: true },
+  vidlink: { readOnly: true },
+  videasy: { readOnly: true },
+};
+
+/**
+ * Builds the postMessage payload a player accepts, or null when the player only
+ * publishes events and cannot be driven from a watch party room.
+ */
+export function buildPlayerCommand(server: string, command: PlayerCommand): Record<string, unknown> | null {
+  const protocol = SERVER_SYNC_PROTOCOLS[server] ?? DEFAULT_SYNC_PROTOCOL;
+  if (protocol.readOnly) return null;
+  if (protocol.buildCommand) return protocol.buildCommand(command);
+
+  const message: Record<string, unknown> = { [protocol.commandKey ?? "command"]: command.type };
+  if ("time" in command && command.time !== undefined) {
+    message.time = command.time;
+  }
+  return message;
+}
+
+const PLAYER_EVENT_ALIASES: Record<string, string> = {
+  play: "play",
+  playing: "play",
+  resume: "play",
+  pause: "pause",
+  paused: "pause",
+  seek: "seeked",
+  seeking: "seeked",
+  seeked: "seeked",
+  timeupdate: "timeupdate",
+  progress: "timeupdate",
+  ended: "ended",
+  playerstatus: "playerstatus",
+  player_status: "playerstatus",
+  ready: "ready",
+  loaded: "ready",
+  loadedmetadata: "ready",
+};
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  if (typeof value === "string") {
+    if (!value.includes("{")) return null;
+    try {
+      return asRecord(JSON.parse(value));
+    } catch {
+      return null;
+    }
+  }
+  if (value && typeof value === "object") {
+    return value as Record<string, unknown>;
+  }
+  return null;
+}
+
+function toSeconds(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : 0;
+}
+
+/**
+ * Normalises the events these players publish to the parent window:
+ * {type:'PLAYER_EVENT', data:{event, currentTime}} (VidFast, VidKing),
+ * {source:'moviesapi-player', event, currentTime} (MoviesAPI),
+ * {type:'vidrift:progress', currentTime} (VidRift),
+ * {type:'videasy:play'} (Videasy), and the JSON strings some players send.
+ */
+export function parsePlayerEvent(data: unknown): PlayerEvent | null {
+  const payload = asRecord(data);
+  if (!payload) return null;
+
+  const inner = asRecord(payload.data) ?? payload;
+  const rawName = inner.event ?? inner.type ?? payload.event ?? payload.type;
+  if (typeof rawName !== "string") return null;
+
+  const name = PLAYER_EVENT_ALIASES[rawName.replace(/^[a-z]+:/i, "").toLowerCase()];
+  if (!name) return null;
+
+  return {
+    event: name,
+    currentTime: toSeconds(inner.currentTime ?? inner.time ?? payload.currentTime ?? payload.time),
+  };
+}
+
 export function getMovieEmbedUrl(id: string, server: string = "vidfast"): string {
   const config = SERVER_CONFIGS.find((s) => s.id === server) ?? SERVER_CONFIGS[0];
   return `${config.baseUrl}${config.moviePath(id)}`;

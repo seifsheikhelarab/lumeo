@@ -1,0 +1,46 @@
+{
+  "title": "Choose the Lumeo homepage composition",
+  "question": "The roll dealt three structures for the homepage. The world stays black-and-white Lumeo; this chooses how the page is built.",
+  "reroll": true,
+  "steer": true,
+  "buildPath": { "value": "comp", "toggle": true },
+  "options": [
+    {
+      "id": "late-aisle",
+      "kind": "assigned",
+      "label": "The Late Aisle",
+      "kicker": "THE ROLL",
+      "lineage": "late-night video rental aisles",
+      "thesis": "The catalog as aisles you walk, one title pulled from the shelf.",
+      "palette": ["#09090b", "#18181b", "#a1a1aa", "#ffffff"],
+      "materials": ["shelf underlight", "laminated spine art"],
+      "viewport": "A shelf of spine-forward posters with one cover pulled forward, section tabs above it, and one counter card for Watch Together.",
+      "risk": "Goes generic without strong poster art on the shelves.",
+      "comp": ".impeccable/mocks/decision/late-aisle.png"
+    },
+    {
+      "id": "contact-sheet",
+      "kind": "dealt",
+      "label": "Contact Sheet",
+      "lineage": "film contact sheets with grease-pencil selects",
+      "thesis": "Every title a frame on a contact sheet, one select blown up.",
+      "palette": ["#09090b", "#18181b", "#a1a1aa", "#ffffff"],
+      "materials": ["film strip", "grease-pencil mark"],
+      "viewport": "One enlarged frame carrying the play action, strips of smaller frames beneath, a grease-pencil ring on the select.",
+      "risk": "Reads technical if the frames shrink below recognition.",
+      "comp": ".impeccable/mocks/decision/contact-sheet.png"
+    },
+    {
+      "id": "festival-programme",
+      "kind": "dealt",
+      "label": "Festival Programme",
+      "lineage": "printed festival programmes",
+      "thesis": "The catalog as tonight's programme, screenings ordered by start time.",
+      "palette": ["#09090b", "#18181b", "#a1a1aa", "#ffffff"],
+      "materials": ["programme stock", "time-block rules"],
+      "viewport": "A programme column of tonight's screenings by time, the current one marked, each block carrying its own play action.",
+      "risk": "Reads like print rather than product if the controls stay typographic.",
+      "comp": ".impeccable/mocks/decision/festival-programme.png"
+    }
+  ]
+}

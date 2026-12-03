@@ -1,5 +1,12 @@
 import { useEffect, useRef, useCallback, useState, useMemo } from "react";
-import { getMovieEmbedUrl, getTVEmbedUrl, STREAMING_SERVERS } from "~/services/api";
+import {
+  getMovieEmbedUrl,
+  getTVEmbedUrl,
+  buildPlayerCommand,
+  parsePlayerEvent,
+  STREAMING_SERVERS,
+  type PlayerCommand,
+} from "~/services/api";
 
 const VIDFAST_ORIGINS = [
   "https://vidfast.pro",
@@ -77,35 +84,39 @@ export function TogetherPlayer({
     return origins;
   }, [server]);
 
-  const send = useCallback((msg: Record<string, unknown>) => {
-    if (iframeRef.current?.contentWindow) {
-      // Most players accept objects, but we'll try stringify as a fallback for older players
-      // but only one message per command to avoid double-processing
-      const target = iframeRef.current.contentWindow;
-      target.postMessage(msg, "*");
-      // If we know a player specifically needs strings, we'd handle it here
-    }
-  }, []);
+  const send = useCallback(
+    (command: PlayerCommand) => {
+      const message = buildPlayerCommand(server, command);
+      // Players that only publish events cannot be driven from a party room
+      if (!message) return;
+
+      iframeRef.current?.contentWindow?.postMessage(message, "*");
+    },
+    [server]
+  );
 
   const getStatus = useCallback(() => {
-    send({ command: "getStatus" });
+    send({ type: "getStatus" });
   }, [send]);
 
   const forceSync = useCallback(() => {
     const now = Date.now();
     if (now < blockedUntilRef.current) return;
-    
+
+    // Measure the drift against the position of the previous sync, before overwriting it
+    const drift = Math.abs(currentTime - lastTimeRef.current);
+
     blockedUntilRef.current = now + BLOCK_DURATION;
     lastTimeRef.current = currentTime;
-    
-    send({ 
-      command: isPlaying ? "play" : "pause",
-      time: currentTime 
+
+    send({
+      type: isPlaying ? "play" : "pause",
+      time: currentTime
     });
-    
-    // Always seek if it's a significant drift, even if playing/pausing
-    if (Math.abs(currentTime - lastTimeRef.current) > SYNC_THRESHOLD) {
-      send({ command: "seek", time: currentTime });
+
+    // Play/pause alone will not reposition the guest, so seek too after a big jump
+    if (drift > SYNC_THRESHOLD) {
+      send({ type: "seek", time: currentTime });
     }
   }, [currentTime, isPlaying, send]);
 
@@ -113,41 +124,26 @@ export function TogetherPlayer({
     if (!isStarted) return;
 
     const handler = (e: MessageEvent) => {
-      // Check if it's a valid VidFast origin
+      // Check if it's a valid player origin
       const isValidOrigin = allowedOrigins.some(origin => e.origin === origin);
       if (!isValidOrigin) return;
 
       // Log raw data for debugging
       console.log("[Player Event]", e.origin, e.data);
 
-      let eventType = "";
-      let eventTime = 0;
-
-      // Handle different possible event structures
-      if (e.data?.type === "PLAYER_EVENT") {
-        eventType = e.data.data?.event || "";
-        eventTime = e.data.data?.currentTime || 0;
-      } else if (e.data?.event) {
-        eventType = e.data.event;
-        eventTime = e.data.currentTime || e.data.time || 0;
-      } else if (typeof e.data === "string" && (e.data.includes("{") || e.data.includes("["))) {
-        try {
-          const parsed = JSON.parse(e.data);
-          eventType = parsed.event || parsed.type || "";
-          eventTime = parsed.currentTime || parsed.time || 0;
-        } catch (err) {
-          // Not JSON or not our format
-        }
-      }
-
       // If we got ANY valid message from a valid origin, the player is alive
       if (!localPlayerReady) {
         setLocalPlayerReady(true);
       }
 
-      if (!eventType) return;
+      // Each provider names and nests its events differently
+      const event = parsePlayerEvent(e.data);
+      if (!event) return;
 
-      if (eventType === "playerstatus" || eventType === "ready" || eventType === "loaded") {
+      const eventType = event.event;
+      const eventTime = event.currentTime;
+
+      if (eventType === "playerstatus" || eventType === "ready") {
         setLocalPlayerReady(true);
         // Sync if drift is too high
         if (!isHost && (Math.abs(eventTime - currentTime) > MAX_DRIFT_ALLOWED)) {
@@ -194,7 +190,7 @@ export function TogetherPlayer({
       console.log(`[Sync] Mismatch detected: host playing=${isPlaying}, local playing=${localIsPlaying}`);
       blockedUntilRef.current = now + BLOCK_DURATION;
       send({ 
-        command: isPlaying ? "play" : "pause",
+        type: isPlaying ? "play" : "pause",
         time: currentTime 
       });
     }
@@ -210,10 +206,8 @@ export function TogetherPlayer({
     if (now < blockedUntilRef.current) return;
 
     console.log(`[Sync] Drift detected: host time=${currentTime}, local time=${localTime}, drift=${drift}`);
-    blockedUntilRef.current = now + BLOCK_DURATION;
-    lastTimeRef.current = currentTime;
-    send({ command: "seek", time: currentTime });
-  }, [isStarted, currentTime, isHost, localPlayerReady, localTime, send]);
+    forceSync();
+  }, [isStarted, currentTime, isHost, localPlayerReady, localTime, forceSync]);
 
   useEffect(() => {
     if (!isStarted) return;
@@ -240,7 +234,7 @@ export function TogetherPlayer({
 
     const initCheck = window.setTimeout(() => {
       if (isHost) {
-        send({ command: "getStatus" });
+        send({ type: "getStatus" });
       }
     }, 2000);
 
