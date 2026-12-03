@@ -72,74 +72,167 @@ export function imgErrorHandler(e: React.SyntheticEvent<HTMLImageElement>) {
   e.currentTarget.src = NO_POSTER;
 }
 
-export const STREAMING_SERVERS = [
-  { id: "vidfast", name: "VidFast", baseUrl: "https://vidfast.pro" },
-  { id: "moviesapi", name: "MoviesAPI", baseUrl: "https://moviesapi.to" },
-  { id: "pstream", name: "PStream", baseUrl: "https://iframe.pstream.org" },
-  { id: "111movies", name: "111Movies", baseUrl: "https://111movies.net" },
-  { id: "cinezo", name: "Cinezo", baseUrl: "https://api.cinezo.net" },
-  { id: "vidcore", name: "VidCore", baseUrl: "https://vidcore.net" },
-  { id: "vidking", name: "VidKing", baseUrl: "https://www.vidking.net" },
-  { id: "vidlink", name: "VidLink", baseUrl: "https://vidlink.pro" },
-  { id: "videasy", name: "Videasy", baseUrl: "https://player.videasy.net" },
-  { id: "vidsrc", name: "VidSrc", baseUrl: "https://vidsrc.cc" },
-  { id: "2embed", name: "2Embed", baseUrl: "https://www.2embed.cc" },
+interface ServerConfig {
+  id: string;
+  name: string;
+  baseUrl: string;
+  moviePath: (id: string) => string;
+  tvPath: (id: string, season: string, episode: string) => string;
+}
+
+// VidFast-style player options shared by the vidqueen/vidgold/vidmario family
+const VIDFAST_PARAMS =
+  "autoplay=true&chromecast=true&servericon=true&setting=true&pip=true&font=Roboto&fontcolor=ffffff&fontsize=20&opacity=0.5&primarycolor=ffffff&secondarycolor=0a0b0d&iconcolor=ffffff&skipintro=true&upnext=true&autonext=true";
+
+const SERVER_CONFIGS: ServerConfig[] = [
+  {
+    id: "vidfast",
+    name: "VidFast",
+    baseUrl: "https://vidfast.vc",
+    moviePath: (id) => `/movie/${id}?autoPlay=1&theme=FFFFFF`,
+    tvPath: (id, season, episode) => `/tv/${id}/${season}/${episode}`,
+  },
+  {
+    id: "moviesapi",
+    name: "MoviesAPI",
+    baseUrl: "https://moviesapi.to",
+    moviePath: (id) => `/movie/${id}`,
+    tvPath: (id, season, episode) => `/tv/${id}-${season}-${episode}`,
+  },
+  {
+    id: "111movies",
+    name: "111Movies",
+    baseUrl: "https://111movies.net",
+    moviePath: (id) => `/movie/${id}?autoplay=1`,
+    tvPath: (id, season, episode) => `/tv/${id}/${season}/${episode}?autoplay=1`,
+  },
+  {
+    id: "vidqueen",
+    name: "VidQueen",
+    baseUrl: "https://player.vidqueen.st",
+    moviePath: (id) => `/embed/movie/${id}?${VIDFAST_PARAMS}`,
+    tvPath: (id, season, episode) =>
+      `/embed/tv/${id}/${season}/${episode}?autoplay=true&skipintro=true&autonext=true`,
+  },
+  {
+    id: "vidgold",
+    name: "VidGold",
+    baseUrl: "https://player.vidgold.net",
+    moviePath: (id) => `/embed/movie/${id}?${VIDFAST_PARAMS}`,
+    tvPath: (id, season, episode) =>
+      `/embed/tv/${id}/${season}/${episode}?autoplay=true&skipintro=true&autonext=true`,
+  },
+  {
+    id: "vidrift",
+    name: "VidRift",
+    baseUrl: "https://embed.vidrift.net",
+    moviePath: (id) => `/embed/movie/${id}?brandColor=ffffff&hide=next,episodes`,
+    tvPath: (id, season, episode) =>
+      `/embed/tv/${id}/${season}/${episode}?brandColor=ffffff&hide=next,episodes`,
+  },
+  {
+    id: "vidcine",
+    name: "VidCine",
+    baseUrl: "https://player.vidcine.net",
+    moviePath: (id) => `/embed/movie/${id}?autoplay=true&color=ffffff`,
+    tvPath: (id, season, episode) => `/embed/tv/${id}/${season}/${episode}?autoplay=true&color=ffffff`,
+  },
+  {
+    id: "vidmario",
+    name: "VidMario",
+    baseUrl: "https://player.vidmario.net",
+    moviePath: (id) => `/embed/movie/${id}?${VIDFAST_PARAMS}`,
+    tvPath: (id, season, episode) =>
+      `/embed/tv/${id}/${season}/${episode}?autoplay=true&skipintro=true&autonext=true`,
+  },
+  {
+    id: "vidbolt",
+    name: "VidBolt",
+    baseUrl: "https://vidbolt.pro",
+    moviePath: (id) => `/movie/${id}?autoPlay=true&theme=ffffff`,
+    tvPath: (id, season, episode) => `/tv/${id}/${season}/${episode}?autoPlay=true&theme=ffffff`,
+  },
+  {
+    id: "vidora",
+    name: "VidOra",
+    baseUrl: "https://vidora.ac",
+    moviePath: (id) => `/movie/${id}?autoplay=true`,
+    tvPath: (id, season, episode) => `/tv/${id}/${season}/${episode}?autoplay=true`,
+  },
+  {
+    id: "vidup",
+    name: "VidUp",
+    baseUrl: "https://vidup.to",
+    moviePath: (id) => `/movie/${id}?autoPlay=true`,
+    tvPath: (id, season, episode) => `/tv/${id}/${season}/${episode}?autoPlay=true`,
+  },
+  {
+    id: "vsembed",
+    name: "VSEmbed",
+    baseUrl: "https://vsembed.ru",
+    moviePath: (id) => `/embed/movie/${id}`,
+    tvPath: (id, season, episode) => `/embed/tv/${id}/${season}/${episode}`,
+  },
+  {
+    id: "cinezo",
+    name: "Cinezo",
+    baseUrl: "https://player.cinezo.live",
+    moviePath: (id) => `/embed/movie/${id}`,
+    tvPath: (id, season, episode) => `/embed/tv/${id}?s=${season}&e=${episode}`,
+  },
+  {
+    id: "vidcore",
+    name: "VidCore",
+    baseUrl: "https://vidcore.net",
+    moviePath: (id) => `/movie/${id}`,
+    tvPath: (id, season, episode) => `/tv/${id}/${season}/${episode}`,
+  },
+  {
+    id: "vidking",
+    name: "VidKing",
+    baseUrl: "https://www.vidking.net",
+    moviePath: (id) => `/embed/movie/${id}`,
+    tvPath: (id, season, episode) => `/embed/tv/${id}/${season}/${episode}`,
+  },
+  {
+    id: "vidlink",
+    name: "VidLink",
+    baseUrl: "https://vidlink.pro",
+    moviePath: (id) => `/movie/${id}?autoplay=true`,
+    tvPath: (id, season, episode) => `/tv/${id}/${season}/${episode}?autoplay=true`,
+  },
+  {
+    id: "videasy",
+    name: "Videasy",
+    baseUrl: "https://player.videasy.net",
+    moviePath: (id) => `/movie/${id}?color=8B5CF6&provider=Poseidon`,
+    tvPath: (id, season, episode) =>
+      `/tv/${id}/${season}/${episode}?nextEpisode=true&autoplayNextEpisode=true&episodeSelector=true&color=8B5CF6&provider=Poseidon`,
+  },
+  {
+    id: "vidsrc",
+    name: "VidSrc",
+    baseUrl: "https://vidsrc.cc",
+    moviePath: (id) => `/v3/embed/movie/${id}`,
+    tvPath: (id, season, episode) => `/v3/embed/tv/${id}/${season}/${episode}`,
+  },
+  {
+    id: "2embed",
+    name: "2Embed",
+    baseUrl: "https://www.2embed.cc",
+    moviePath: (id) => `/embed/${id}`,
+    tvPath: (id, season, episode) => `/embed/${id}?s=${season}&e=${episode}`,
+  },
 ];
 
+export const STREAMING_SERVERS = SERVER_CONFIGS.map(({ id, name, baseUrl }) => ({ id, name, baseUrl }));
+
 export function getMovieEmbedUrl(id: string, server: string = "vidfast"): string {
-  switch (server) {
-    case "vidfast":
-      return `${STREAMING_SERVERS[0].baseUrl}/movie/${id}`;
-    case "moviesapi":
-      return `${STREAMING_SERVERS[1].baseUrl}/movie/${id}`;
-    case "pstream":
-      return `${STREAMING_SERVERS[2].baseUrl}/embed/tmdb-movie-${id}`;
-    case "111movies":
-      return `${STREAMING_SERVERS[3].baseUrl}/movie/${id}?autoplay=1`;
-    case "cinezo":
-      return `${STREAMING_SERVERS[4].baseUrl}/movie/${id}`;
-    case "vidcore":
-      return `${STREAMING_SERVERS[5].baseUrl}/movie/${id}`;
-    case "vidking":
-      return `${STREAMING_SERVERS[6].baseUrl}/embed/movie/${id}`;
-    case "vidlink":
-      return `${STREAMING_SERVERS[7].baseUrl}/movie/${id}`;
-    case "videasy":
-      return `${STREAMING_SERVERS[8].baseUrl}/movie/${id}&color=8B5CF6&provider=Poseidon`;
-    case "vidsrc":
-      return `${STREAMING_SERVERS[9].baseUrl}/v3/embed/movie/${id}`;
-    case "2embed":
-      return `${STREAMING_SERVERS[10].baseUrl}/embed/${id}`;
-    default:
-      return `${STREAMING_SERVERS[0].baseUrl}/movie/${id}`;
-  }
+  const config = SERVER_CONFIGS.find((s) => s.id === server) ?? SERVER_CONFIGS[0];
+  return `${config.baseUrl}${config.moviePath(id)}`;
 }
 
 export function getTVEmbedUrl(id: string, season: string, episode: string, server: string = "vidfast"): string {
-  switch (server) {
-    case "vidfast":
-      return `${STREAMING_SERVERS[0].baseUrl}/tv/${id}/${season}/${episode}`;
-    case "moviesapi":
-      return `${STREAMING_SERVERS[1].baseUrl}/tv/${id}-${season}-${episode}`;
-    case "pstream":
-      return `${STREAMING_SERVERS[2].baseUrl}/embed/tmdb-tv-${id}/${season}/${episode}`;
-    case "111movies":
-      return `${STREAMING_SERVERS[3].baseUrl}/tv/${id}/${season}/${episode}?autoplay=1`;
-    case "cinezo":
-      return `${STREAMING_SERVERS[4].baseUrl}/tv/${id}?s=${season}&e=${episode}`;
-    case "vidcore":
-      return `${STREAMING_SERVERS[5].baseUrl}/tv/${id}/${season}/${episode}`;
-    case "vidking":
-      return `${STREAMING_SERVERS[6].baseUrl}/embed/tv/${id}/${season}/${episode}`;
-    case "vidlink":
-      return `${STREAMING_SERVERS[7].baseUrl}/tv/${id}/${season}/${episode}`;
-    case "videasy":
-      return `${STREAMING_SERVERS[8].baseUrl}/tv/${id}/${season}/${episode}?nextEpisode=true&autoplayNextEpisode=true&episodeSelector=true&color=8B5CF6&provider=Poseidon`;
-    case "vidsrc":
-      return `${STREAMING_SERVERS[9].baseUrl}/v3/embed/tv/${id}/${season}/${episode}`;
-    case "2embed":
-      return `${STREAMING_SERVERS[10].baseUrl}/embed/${id}?s=${season}&e=${episode}`;
-    default:
-      return `${STREAMING_SERVERS[0].baseUrl}/tv/${id}/${season}/${episode}`;
-  }
+  const config = SERVER_CONFIGS.find((s) => s.id === server) ?? SERVER_CONFIGS[0];
+  return `${config.baseUrl}${config.tvPath(id, season, episode)}`;
 }
