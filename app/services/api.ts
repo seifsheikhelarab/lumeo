@@ -28,13 +28,20 @@ async function handleResponse<T>(response: Response): Promise<T> {
   return response.json();
 }
 
+// Only surface titles and episodes that have already been released.
+function isReleased(date?: string | null): boolean {
+  if (!date) return true;
+  return date <= new Date().toISOString().slice(0, 10);
+}
+
 export async function getMovies(query: string | null, page: number = 1): Promise<MovieSearchResult> {
   const url = query
     ? `${TMDB_BASE_URL}/search/movie?query=${encodeURIComponent(query)}&page=${page}`
     : `${TMDB_BASE_URL}/discover/movie?include_adult=false&include_video=false&language=en-US&page=${page}&sort_by=popularity.desc`;
 
   const res = await fetch(url, { headers });
-  return handleResponse(res);
+  const data = await handleResponse<MovieSearchResult>(res);
+  return { ...data, results: data.results.filter((movie) => isReleased(movie.release_date)) };
 }
 
 export async function getMovie(id: string): Promise<Movie> {
@@ -48,17 +55,20 @@ export async function getTVShows(query: string | null, page: number = 1): Promis
     : `${TMDB_BASE_URL}/discover/tv?page=${page}&sort_by=popularity.desc`;
 
   const res = await fetch(url, { headers });
-  return handleResponse(res);
+  const data = await handleResponse<TVSearchResult>(res);
+  return { ...data, results: data.results.filter((show) => isReleased(show.first_air_date)) };
 }
 
 export async function getTVShow(id: string): Promise<TVShow> {
   const res = await fetch(`${TMDB_BASE_URL}/tv/${id}?language=en-US`, { headers });
-  return handleResponse(res);
+  const show = await handleResponse<TVShow>(res);
+  return { ...show, seasons: show.seasons.filter((season) => isReleased(season.air_date)) };
 }
 
 export async function getTVSeason(tvId: string, seasonNumber: number): Promise<SeasonDetails> {
   const res = await fetch(`${TMDB_BASE_URL}/tv/${tvId}/season/${seasonNumber}?language=en-US`, { headers });
-  return handleResponse(res);
+  const season = await handleResponse<SeasonDetails>(res);
+  return { ...season, episodes: season.episodes.filter((episode) => isReleased(episode.air_date)) };
 }
 
 const NO_POSTER = "/img/no-poster.svg";

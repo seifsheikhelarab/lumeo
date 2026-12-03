@@ -14,6 +14,7 @@ export interface Movie {
 export interface TVShow {
   id: number;
   name: string;
+  first_air_date?: string;
   poster_path: string | null;
   backdrop_path: string | null;
   overview: string;
@@ -34,6 +35,7 @@ export interface Season {
   id: number;
   season_number: number;
   name: string;
+  air_date?: string;
   poster_path: string | null;
   overview: string;
   episode_count: number;
